@@ -26,7 +26,8 @@
       "unavailable": "Indisponible",
       "storage_range": "À conserver entre {min} et {max}",
       "no_entity": "Choisissez un capteur de température dans l’éditeur de carte.",
-      "entity_not_found": "Entité introuvable : {entity}"
+      "entity_not_found": "Entité introuvable : {entity}",
+      "unsupported_unit": "{entity} ne mesure pas en °C, °F ou K."
     },
     "editor": {
       "entity": "Capteur de température"

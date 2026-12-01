@@ -2,9 +2,9 @@
   import { Badge, type BadgeVariant } from "$lib/components/ui/badge";
   import * as Card from "$lib/components/ui/card";
   import { Skeleton } from "$lib/components/ui/skeleton";
-  import { CardStrings } from "../../lib/card-strings.svelte";
+  import { CardStrings, STRINGS_LOAD_ERROR } from "../../lib/card-strings.svelte";
   import { DEFAULT_CHEESE } from "../../lib/cheeses";
-  import type { HassFormatters, HassStates } from "../../lib/hass";
+  import { type HassFormatters, type HassStates, openMoreInfo } from "../../lib/hass";
   import { format } from "../../lib/localize";
   import type { TemperatureCardConfig } from "./config";
   import { scalePosition, storageRange, type Verdict, verdictOf } from "./temperature";
@@ -48,7 +48,9 @@
   const range = $derived(storageRange(cheese, unit));
   const temperature = $derived(stateObj ? Number.parseFloat(stateObj.state) : Number.NaN);
   const available = $derived(Number.isFinite(temperature));
-  const verdict = $derived(available ? verdictOf(temperature, range) : undefined);
+  const verdict = $derived(available && range ? verdictOf(temperature, range) : undefined);
+  // Only a card that shows a sensor opens it.
+  const interactive = $derived(Boolean(stateObj && range));
 
   // "9.5" and "°C", formatted like everywhere else in Home Assistant.
   const reading = $derived.by(() => {
@@ -69,11 +71,48 @@
     };
   });
 
-  const withUnit = (value: number): string => `${value.toLocaleString(language)} ${unit ?? "°C"}`;
+  // The storage range, rounded: the values are rough anyway. Formatted by Home
+  // Assistant like a state of the sensor, so in the user's number format.
+  const withUnit = (value: number): string => {
+    const rounded = Math.round(value);
+    const parts = stateObj && formatters?.formatEntityStateToParts(stateObj, String(rounded));
+    return parts
+      ? parts
+          .map((part) => part.value)
+          .join("")
+          .trim()
+      : `${rounded.toLocaleString(language)} ${unit}`;
+  };
+
+  // Like other entity cards, a click or Enter shows the history and settings of the sensor.
+  let root = $state<HTMLElement | null>(null);
+  const moreInfo = (): void => {
+    if (root && stateObj) {
+      openMoreInfo(root, stateObj.entity_id);
+    }
+  };
+  const onkeydown = (event: KeyboardEvent): void => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      moreInfo();
+    }
+  };
 </script>
 
-<Card.Root size="sm">
-  {#if !strings.current || (config.entity && !states)}
+<Card.Root
+  size="sm"
+  bind:ref={root}
+  role={interactive ? "button" : undefined}
+  tabindex={interactive ? 0 : undefined}
+  onclick={interactive ? moreInfo : undefined}
+  onkeydown={interactive ? onkeydown : undefined}
+  class={interactive ? "focus-visible:ring-ring cursor-pointer outline-none focus-visible:ring-2" : undefined}
+>
+  {#if strings.failed}
+    <Card.Content>
+      <p class="text-destructive">{STRINGS_LOAD_ERROR}</p>
+    </Card.Content>
+  {:else if !strings.current || (config.entity && !states)}
     <!-- Keeps the layout of the loaded card while it loads. -->
     <Card.Header>
       <Skeleton class="h-5 w-32" />
@@ -83,13 +122,19 @@
       <Skeleton class="h-10 w-28" />
       <Skeleton class="h-2 w-full" />
     </Card.Content>
-  {:else if !config.entity || !stateObj}
+  {:else if !config.entity || !stateObj || !range}
     <Card.Content class="flex items-center gap-3">
       <span class="text-3xl leading-none" aria-hidden="true">🧀</span>
       <p class="text-muted-foreground">
-        {config.entity
-          ? format(strings.current.entity_not_found, { entity: config.entity })
-          : strings.current.no_entity}
+        {#if !config.entity}
+          {strings.current.no_entity}
+        {:else if !stateObj}
+          {format(strings.current.entity_not_found, { entity: config.entity })}
+        {:else}
+          {format(strings.current.unsupported_unit, {
+            entity: stateObj.attributes.friendly_name ?? stateObj.entity_id,
+          })}
+        {/if}
       </p>
     </Card.Content>
   {:else}

@@ -26,7 +26,8 @@
       "unavailable": "Nicht verfügbar",
       "storage_range": "Lagern bei {min} bis {max}",
       "no_entity": "Wähle im Karteneditor einen Temperatursensor aus.",
-      "entity_not_found": "Entität nicht gefunden: {entity}"
+      "entity_not_found": "Entität nicht gefunden: {entity}",
+      "unsupported_unit": "{entity} misst nicht in °C, °F oder K."
     },
     "editor": {
       "entity": "Temperatursensor"

@@ -4,10 +4,25 @@ export type Verdict = "too_cold" | "just_right" | "too_warm";
 
 export type Range = readonly [min: number, max: number];
 
-/** The storage temperatures of a cheese in the unit of the sensor, °C or °F. */
-export const storageRange = (cheese: Cheese, unit: string | undefined): Range => {
+/** Converts °C to the units Home Assistant has for temperatures. */
+const FROM_CELSIUS: Readonly<Record<string, (celsius: number) => number>> = {
+  "°C": (celsius) => celsius,
+  "°F": (celsius) => (celsius * 9) / 5 + 32,
+  K: (celsius) => celsius + 273.15,
+};
+
+/**
+ * The storage temperatures of a cheese in the unit of the sensor, or
+ * `undefined` for a unit that isn't a temperature. Not rounded, so the verdict
+ * is the same in every unit; round only to show them.
+ */
+export const storageRange = (cheese: Cheese, unit: string | undefined): Range | undefined => {
+  const convert = unit === undefined ? undefined : FROM_CELSIUS[unit];
+  if (!convert) {
+    return undefined;
+  }
   const [min, max] = STORAGE_TEMPERATURE[cheese];
-  return unit === "°F" ? [Math.round((min * 9) / 5 + 32), Math.round((max * 9) / 5 + 32)] : [min, max];
+  return [convert(min), convert(max)];
 };
 
 export const verdictOf = (temperature: number, [min, max]: Range): Verdict =>

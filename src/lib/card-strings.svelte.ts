@@ -1,5 +1,8 @@
 import { loadTranslations, type Section, type Strings } from "./localize";
 
+/** Shown when even English can't be fetched, so it can't be translated. */
+export const STRINGS_LOAD_ERROR = "The texts of the card could not be loaded. Reload the page to try again.";
+
 /**
  * The card strings of a section in the current language, for a Svelte
  * component. Create it while the component initializes; it loads the strings
@@ -8,6 +11,8 @@ import { loadTranslations, type Section, type Strings } from "./localize";
 export class CardStrings<S extends Section> {
   /** `undefined` until the first strings are loaded. */
   current = $state.raw<Strings<S, "card">>();
+  /** Loading failed, show `STRINGS_LOAD_ERROR` instead of waiting forever. */
+  failed = $state(false);
 
   constructor(section: S, language: () => string | undefined) {
     $effect(() => {
@@ -22,9 +27,15 @@ export class CardStrings<S extends Section> {
         (strings) => {
           if (latest) {
             this.current = strings;
+            this.failed = false;
           }
         },
-        (err) => console.warn(`[${section}] Failed to load the translations`, err),
+        (err) => {
+          console.error(`[${section}] Failed to load the translations`, err);
+          if (latest) {
+            this.failed = true;
+          }
+        },
       );
       return () => {
         latest = false;

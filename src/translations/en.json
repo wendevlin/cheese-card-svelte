@@ -26,7 +26,8 @@
       "unavailable": "Unavailable",
       "storage_range": "Store at {min} to {max}",
       "no_entity": "Choose a temperature sensor in the card editor.",
-      "entity_not_found": "Entity not found: {entity}"
+      "entity_not_found": "Entity not found: {entity}",
+      "unsupported_unit": "{entity} doesn't measure in °C, °F or K."
     },
     "editor": {
       "entity": "Temperature sensor"

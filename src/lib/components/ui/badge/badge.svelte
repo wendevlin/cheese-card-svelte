@@ -14,9 +14,9 @@
         ghost: "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",
         // Added for this project, in the colors of the Home Assistant theme.
-        success: "bg-success/15 text-success",
-        warning: "bg-warning/15 text-warning",
-        info: "bg-info/15 text-info",
+        success: "bg-success/15 text-success-foreground",
+        warning: "bg-warning/15 text-warning-foreground",
+        info: "bg-info/15 text-info-foreground",
       },
     },
     defaultVariants: {

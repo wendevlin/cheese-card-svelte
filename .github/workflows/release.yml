@@ -1,11 +1,9 @@
 name: Release
 
-# Attaches two assets to every published release:
-# - cheese-card-svelte.zip: the build with chunks. Named like the resource in
-#   hacs.json, the Marketplace installs it unpacked instead of the legacy file:
-#   cheese-card-svelte.js at the root, the chunks it loads in chunks/.
-# - cheese-card-svelte.js: the legacy build, everything in one file, for
-#   versions that can't install a zip.
+# Attaches cheese-card-svelte.zip to every published release: the build with
+# chunks. Named like the resource in hacs.json, the Marketplace installs it
+# unpacked: cheese-card-svelte.js at the root, the chunks it loads in chunks/.
+# Zips need Home Assistant 2026.12, the minimum version in hacs.json.
 on:
   release:
     types: [published]
@@ -22,10 +20,10 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun run lint
-      # Builds both into release/, then tests both in Chrome (preinstalled on
+      # Builds the zip into release/, then tests it in Chrome (preinstalled on
       # the runner).
       - run: bun run test:release
-      - name: Upload the zip and the legacy file to the release
+      - name: Upload the zip to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" release/cheese-card-svelte.zip release/cheese-card-svelte.js --clobber
+        run: gh release upload "${{ github.event.release.tag_name }}" release/cheese-card-svelte.zip --clobber

@@ -8,8 +8,8 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite build --watch --mode development",
-    "build": "vite build && vite build --mode legacy",
-    "package": "bun run build && rm -rf release && mkdir release && cp dist-legacy/cheese-card-svelte.js release/ && cd dist && zip -qrX ../release/cheese-card-svelte.zip .",
+    "build": "vite build",
+    "package": "bun run build && rm -rf release && mkdir release && cd dist && zip -qrX ../release/cheese-card-svelte.zip .",
     "test:release": "bun run package && bun scripts/test-release.ts",
     "preview": "bun run build && bun scripts/preview.ts",
     "check": "svelte-check --tsconfig ./tsconfig.json && tsc -p scripts",
@@ -29,6 +29,7 @@
     "@types/bun": "^1.4.5",
     "@types/node": "^26.6.11",
     "playwright-core": "^1.65.1",
+    "postcss": "^8.5.34",
     "svelte-check": "^4.7.9",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",

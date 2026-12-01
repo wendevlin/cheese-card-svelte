@@ -9,19 +9,10 @@ import {
 } from "./context";
 import type { BaseCardConfig, CardController } from "./lazy-card";
 
-// Tailwind and the theme, shared by all cards on the page.
+// Tailwind and the theme, shared by all cards on the page. Only shadow roots
+// use it, nothing is added to the page (see shadow-root-css.ts).
 const sheet = new CSSStyleSheet();
 sheet.replaceSync(styles);
-
-// Tailwind registers some variables with @property, for example the ones
-// behind shadows and rings. @property is ignored in shadow roots, so they are
-// registered in the document instead.
-const properties = [...sheet.cssRules].filter((rule) => rule instanceof CSSPropertyRule);
-if (properties.length) {
-  const propertySheet = new CSSStyleSheet();
-  propertySheet.replaceSync(properties.map((rule) => rule.cssText).join("\n"));
-  document.adoptedStyleSheets = [...document.adoptedStyleSheets, propertySheet];
-}
 
 /** What the Svelte component of every card exports. */
 export interface CardExports<C> {
@@ -41,7 +32,9 @@ export const mountCard = <C extends BaseCardConfig, E extends CardExports<C>>(
   config: C | undefined,
   contexts: (card: E) => ContextCallbacks = () => ({}),
 ): CardController<C> => {
-  const root = host.attachShadow({ mode: "open" });
+  // The lazy card may have shown an error in it before, if loading failed.
+  const root = host.shadowRoot ?? host.attachShadow({ mode: "open" });
+  root.replaceChildren();
   root.adoptedStyleSheets = [sheet];
   const card = mount(component, { target: root });
   if (config) {

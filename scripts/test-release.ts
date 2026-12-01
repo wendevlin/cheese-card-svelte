@@ -1,11 +1,7 @@
 /**
- * Tests both release assets the way the Marketplace installs them, in a folder
- * served under /hacsfiles/<repository>/:
- *
- * - `cheese-card-svelte.zip`, unpacked: the entry point at the root, the
- *   chunks in subfolders.
- * - `cheese-card-svelte.js`, the legacy single-file build for versions that
- *   can't install a zip: everything in one file, nothing else loads.
+ * Tests the release zip the way the Marketplace installs it: unpacked in a
+ * folder served under /hacsfiles/<repository>/, the entry point at the root,
+ * the chunks in subfolders.
  *
  * ```sh
  * bun run test:release   # packs release/ first
@@ -19,7 +15,7 @@
  *
  * Uses Google Chrome, or the Chrome or Chromium at `CHROME_PATH`.
  */
-import { copyFile, mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { $ } from "bun";
@@ -46,8 +42,8 @@ if (!(await Bun.file(zip).exists())) {
 }
 const assets = (await readdir(release)).sort();
 check(
-  JSON.stringify(assets) === JSON.stringify([ENTRY, "cheese-card-svelte.zip"]),
-  `the release has the zip and the legacy file (${assets.join(", ")})`,
+  JSON.stringify(assets) === JSON.stringify(["cheese-card-svelte.zip"]),
+  `the release has only the zip (${assets.join(", ")})`,
 );
 
 const listFiles = async (dir: string): Promise<string[]> =>
@@ -66,15 +62,18 @@ check(
   "the chunks are in subfolders",
 );
 
-const legacyDir = await mkdtemp(join(tmpdir(), "cheese-card-svelte-legacy-"));
-await copyFile(join(release, ENTRY), join(legacyDir, ENTRY));
-
 // --- Serve it like the Marketplace ------------------------------------------
 
 const page = `<!doctype html>
 <html lang="de">
   <head>
     <meta charset="utf-8" />
+    <!-- A font the cards must take over, like Home Assistant's. -->
+    <style>
+      body {
+        font-family: "Cheese Sans", monospace;
+      }
+    </style>
   </head>
   <body>
     <script type="module">
@@ -84,8 +83,8 @@ const page = `<!doctype html>
         hassInternationalization: { language: "de" },
         states: {},
         hassFormatters: {
-          formatEntityStateToParts: (stateObj) => [
-            { type: "value", value: stateObj.state.replace(".", ",") },
+          formatEntityStateToParts: (stateObj, state = stateObj.state) => [
+            { type: "value", value: state.replace(".", ",") },
             { type: "literal", value: " " },
             { type: "unit", value: stateObj.attributes.unit_of_measurement },
           ],
@@ -111,8 +110,8 @@ const page = `<!doctype html>
   </body>
 </html>`;
 
-// The installed asset the server serves under BASE.
-let dir = zipDir;
+// The unpacked zip, served under BASE.
+const dir = zipDir;
 
 const server = Bun.serve({
   port: 0,
@@ -140,9 +139,8 @@ const browser = await chromium.launch(
   process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" },
 );
 
-const testInstall = async (name: string, installed: string, split: boolean): Promise<void> => {
+const testInstall = async (name: string): Promise<void> => {
   console.info(`\n--- ${name} ---`);
-  dir = installed;
   const tab = await browser.newPage();
   const loaded: string[] = [];
   tab.on("request", (request) => {
@@ -172,12 +170,11 @@ const testInstall = async (name: string, installed: string, split: boolean): Pro
     JSON.stringify(registered) === '["cheese-card","cheese-temperature-card"]',
     `both cards are registered (${registered})`,
   );
-  if (split) {
-    check(
-      JSON.stringify(loaded) === JSON.stringify([ENTRY]),
-      "only the entry point loads before a card is shown",
-    );
-  }
+  // Plus the list of cheeses, which setConfig() needs to validate configs.
+  check(
+    loaded.length === 2 && loaded[0] === ENTRY && /^chunks\/cheeses-[\w-]+\.js$/.test(loaded[1]!),
+    `only the entry point and the list of cheeses load before a card is shown (${loaded.join(", ")})`,
+  );
 
   // Sets the states of the sensors, like Home Assistant on every change.
   const provideStates = (cellar: string, unit = "°C") =>
@@ -227,7 +224,28 @@ const testInstall = async (name: string, installed: string, split: boolean): Pro
   const card = tab.locator("cheese-card [data-slot=card]");
   const { boxShadow, borderRadius } = await card.evaluate((element) => getComputedStyle(element));
   check(boxShadow.includes("1px"), `Tailwind's ring and shadow work in the shadow root (${boxShadow})`);
-  check(borderRadius === "12px", `the card has Home Assistant's radius (${borderRadius})`);
+  check(borderRadius === "12px", `the card has its own radius (${borderRadius})`);
+  const fonts = await card.evaluate((element) => [
+    getComputedStyle(element).fontFamily,
+    getComputedStyle(document.body).fontFamily,
+  ]);
+  check(fonts[0] === fonts[1], `the card uses the font of the page (${fonts[0]})`);
+  const documentSheets = await tab.evaluate(() => document.adoptedStyleSheets.length);
+  check(documentSheets === 0, `the cards add no styles to the page (${documentSheets} adopted sheets)`);
+
+  const configError = await tab.evaluate(() => {
+    const card = document.querySelector("cheese-card") as HTMLElement & { setConfig(config: object): void };
+    try {
+      card.setConfig({ type: "custom:cheese-card", cheese: "cheddar" });
+      return "";
+    } catch (err) {
+      return (err as Error).message;
+    }
+  });
+  check(
+    configError.startsWith("cheese must be one of"),
+    `an unknown cheese in YAML is a config error (${configError})`,
+  );
 
   await setConfig("cheese-card", { cheese: "gruyere", show_name: false });
   await title.waitFor({ state: "detached" });
@@ -239,6 +257,45 @@ const testInstall = async (name: string, installed: string, split: boolean): Pro
 
   // --- Temperature card
   const temperature = tab.locator("cheese-temperature-card");
+
+  // WCAG AA for the small text of the verdict badge, in the light and a dark
+  // theme. The browser resolves the colors (color-mix, alpha) on a canvas.
+  const checkContrast = async (name: string): Promise<void> => {
+    for (const [theme, vars] of [
+      ["light", ""],
+      ["dark", "--primary-text-color: #e1e1e1; --card-background-color: #1c1c1c;"],
+    ] as const) {
+      const ratio = await temperature.evaluate((host, vars) => {
+        host.setAttribute("style", vars);
+        const badge = host.shadowRoot!.querySelector<HTMLElement>("[data-slot=badge]")!;
+        // The badge animates color changes; measure the final colors.
+        badge.style.transition = "none";
+        const card = host.shadowRoot!.querySelector("[data-slot=card]")!;
+        const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+        const pixel = (...fills: string[]): number[] => {
+          for (const fill of fills) {
+            context.fillStyle = fill;
+            context.fillRect(0, 0, 1, 1);
+          }
+          return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+        };
+        const cardColor = getComputedStyle(card).backgroundColor;
+        const background = pixel(cardColor, getComputedStyle(badge).backgroundColor);
+        const text = pixel(cardColor, getComputedStyle(badge).color);
+        const luminance = (rgb: number[]): number => {
+          const [r, g, b] = rgb.map((c) => {
+            const v = c / 255;
+            return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+        };
+        const [light, dark] = [luminance(background), luminance(text)].sort((a, b) => b - a);
+        host.removeAttribute("style");
+        return (light! + 0.05) / (dark! + 0.05);
+      }, vars);
+      check(ratio >= 4.5, `${name} is readable in the ${theme} theme (contrast ${ratio.toFixed(2)})`);
+    }
+  };
   const text = async (): Promise<string> =>
     ((await temperature.locator("[data-slot=card]").textContent()) ?? "").replace(/\s+/g, " ");
   const expectText = async (expected: string[], message: string): Promise<void> => {
@@ -268,6 +325,7 @@ const testInstall = async (name: string, installed: string, split: boolean): Pro
   );
   await provideStates("14.2");
   await expectText(["Zu warm", "14,2"], "a state change updates the card");
+  await checkContrast("the warning badge");
   await provideStates("unavailable");
   await expectText(["Nicht verfügbar"], "an unavailable sensor is shown as such");
   await provideStates("50", "°F");
@@ -275,6 +333,40 @@ const testInstall = async (name: string, installed: string, split: boolean): Pro
   await expectText(
     ["Raclette", "Genau richtig", "Lagern bei 43 °F bis 50 °F"],
     "Fahrenheit converts the range",
+  );
+  await provideStates("54", "°F");
+  await setConfig("cheese-temperature-card", { entity: "sensor.kaesekeller", cheese: "emmentaler" });
+  await expectText(
+    ["Zu warm", "Lagern bei 46 °F bis 54 °F"],
+    "Fahrenheit compares unrounded, 54 °F is above 12 °C",
+  );
+  await provideStates("283.15", "K");
+  await setConfig("cheese-temperature-card", { entity: "sensor.kaesekeller", cheese: "raclette" });
+  await expectText(["Genau richtig", "Lagern bei 279 K bis 283 K"], "Kelvin converts the range");
+  await checkContrast("the success badge");
+
+  const moreInfo = await tab.evaluate(async () => {
+    const opened = new Promise<string>((resolve) =>
+      document.addEventListener(
+        "hass-more-info",
+        (event) => resolve((event as CustomEvent).detail.entityId),
+        {
+          once: true,
+        },
+      ),
+    );
+    const card = document
+      .querySelector("cheese-temperature-card")
+      ?.shadowRoot?.querySelector("[data-slot=card]") as HTMLElement;
+    card.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    return opened;
+  });
+  check(moreInfo === "sensor.kaesekeller", `Enter on the card opens the more-info dialog (${moreInfo})`);
+
+  await provideStates("40", "%");
+  await expectText(
+    ["Käsekeller misst nicht in °C, °F oder K."],
+    "a unit that isn't a temperature is explained",
   );
   await setConfig("cheese-temperature-card", { entity: "sensor.gone", cheese: "raclette" });
   await expectText(["Entität nicht gefunden: sensor.gone"], "a missing entity is explained");
@@ -342,37 +434,31 @@ const testInstall = async (name: string, installed: string, split: boolean): Pro
 
   const files = [...new Set(loaded)];
   console.info(`Loaded from the ${name}:\n${files.map((file) => `  ${file}`).join("\n")}`);
-  if (split) {
-    check(
-      ["cheese", "temperature"].every(
-        (card) =>
-          files.some((file) => file.startsWith(`chunks/cards/${card}/card-`)) &&
-          files.some((file) => file.startsWith(`chunks/cards/${card}/editor-`)),
-      ) &&
-        files.some((file) => file.startsWith("chunks/translations/de-common-card-")) &&
-        files.some((file) => file.startsWith("chunks/translations/de-temperature-card-")) &&
-        !files.some((file) => file.startsWith("chunks/translations/en-")),
-      "cards, editors and only the German translations load as chunks from their subfolders",
-    );
-  } else {
-    check(JSON.stringify(files) === JSON.stringify([ENTRY]), `only ${ENTRY} loads, it has everything in it`);
-  }
+  check(
+    ["cheese", "temperature"].every(
+      (card) =>
+        files.some((file) => file.startsWith(`chunks/cards/${card}/card-`)) &&
+        files.some((file) => file.startsWith(`chunks/cards/${card}/editor-`)),
+    ) &&
+      files.some((file) => file.startsWith("chunks/translations/de-common-card-")) &&
+      files.some((file) => file.startsWith("chunks/translations/de-temperature-card-")) &&
+      !files.some((file) => file.startsWith("chunks/translations/en-")),
+    "cards, editors and only the German translations load as chunks from their subfolders",
+  );
 
   await tab.close();
 };
 
 try {
-  await testInstall("zip", zipDir, true);
-  await testInstall("legacy file", legacyDir, false);
+  await testInstall("zip");
 } finally {
   await browser.close();
   server.stop(true);
   await rm(zipDir, { recursive: true, force: true });
-  await rm(legacyDir, { recursive: true, force: true });
 }
 
 if (failures.length) {
   console.error(`\n${failures.length} failure(s):\n${failures.map((f) => `  ${f}`).join("\n")}`);
   process.exit(1);
 }
-console.info("\nBoth release assets work.");
+console.info("\nThe release zip works.");

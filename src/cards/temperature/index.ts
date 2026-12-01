@@ -1,3 +1,4 @@
+import { DEFAULT_CHEESE, validateCheese } from "../../lib/cheeses";
 import { defineLazyCard } from "../../lib/lazy-card";
 import type { TemperatureCardConfig } from "./config";
 
@@ -12,10 +13,16 @@ export const defineTemperatureCard = (): void =>
         ({ entity_id, attributes }) =>
           entity_id.startsWith("sensor.") && attributes.device_class === "temperature",
       )?.entity_id,
-      // Not DEFAULT_CHEESE: lib/cheeses would then load with the entry point.
-      cheese: "emmentaler",
+      cheese: DEFAULT_CHEESE,
     }),
-    cardSize: 3,
+    validateConfig: (config) => {
+      if (config.entity !== undefined && typeof config.entity !== "string") {
+        throw new Error("entity must be an entity ID, like sensor.cellar_temperature");
+      }
+      validateCheese(config);
+    },
+    // About 180 px high, in rows of 50 px of the masonry view.
+    cardSize: 4,
     card: () => import("./card"),
     editor: () => import("./editor"),
   });

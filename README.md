@@ -35,12 +35,11 @@ Both cards have a visual editor and are in English, German and French.
 
 ## Installation
 
+Requires Home Assistant 2026.12 or newer.
+
 In the Marketplace, select **Add from link**, enter `https://github.com/wendevlin/cheese-card-svelte`, and download **Cheese Cards (Svelte)**.
 
-Every release has two files:
-
-- `cheese-card-svelte.zip`: the Marketplace unpacks it, so a card's code only loads when a dashboard shows it.
-- `cheese-card-svelte.js`: everything in one file, for versions that can't install a zip.
+Every release has one file, `cheese-card-svelte.zip`. The Marketplace unpacks it, so a card's code only loads when a dashboard shows it.
 
 ## Development
 
@@ -49,10 +48,10 @@ bun install
 bun run dev           # build to dist/ on every change
 bun run check         # svelte-check and TypeScript
 bun run lint          # Biome
-bun run test:release  # build both release files and test them in Chrome
+bun run test:release  # build the release zip and test it in Chrome
 bun run preview       # take the images above from demo/index.html
 ```
 
-Publishing a release on GitHub builds, tests and attaches both files. Every push to `main` publishes the live demo to GitHub Pages.
+Publishing a release on GitHub builds, tests and attaches the zip. Every push to `main` publishes the live demo to GitHub Pages.
 
 <!-- ha-marketplace:exclude-end -->

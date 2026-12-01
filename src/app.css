@@ -3,16 +3,19 @@
 
 /*
  * Loaded into the shadow root of every card (see src/lib/mount-card.ts). The theme
- * variables of shadcn-svelte are mapped to the Home Assistant theme, so the
- * card follows light and dark mode and custom themes like any other card.
+ * variables of shadcn-svelte are mapped to the colors of the Home Assistant
+ * theme, so the card follows light and dark mode and custom themes. The rest,
+ * like the radius, is the card's own.
  */
 :host {
   display: block;
-  --radius: var(--ha-card-border-radius, 12px);
-  --card: var(--ha-card-background, var(--card-background-color, #fff));
+  /* The font of the page around the card, instead of Tailwind's. */
+  font-family: inherit;
+  --radius: 12px;
+  --card: var(--card-background-color, #fff);
   --card-foreground: var(--primary-text-color, #141414);
   --foreground: var(--primary-text-color, #141414);
-  --muted: var(--ha-color-fill-neutral-quiet-resting, var(--secondary-background-color, #e5e5e5));
+  --muted: var(--secondary-background-color, #e5e5e5);
   --muted-foreground: var(--secondary-text-color, #727272);
   --primary: var(--primary-color, #009ac7);
   --primary-foreground: var(--text-primary-color, #fff);
@@ -24,10 +27,14 @@
   --success: var(--success-color, #43a047);
   --warning: var(--warning-color, #ffa600);
   --info: var(--info-color, #039be5);
+  /* Status colors as text: mixed with the text color, so small text on their
+     tint stays readable in light and dark themes. */
+  --success-foreground: color-mix(in oklab, var(--success) 55%, var(--foreground));
+  --warning-foreground: color-mix(in oklab, var(--warning) 55%, var(--foreground));
+  --info-foreground: color-mix(in oklab, var(--info) 55%, var(--foreground));
 }
 
 @theme inline {
-  --font-sans: var(--ha-font-family-body, Roboto, sans-serif);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-foreground: var(--foreground);
@@ -43,6 +50,9 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info-foreground: var(--info-foreground);
   --radius-md: calc(var(--radius) - 4px);
   --radius-xl: var(--radius);
 }

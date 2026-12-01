@@ -28,6 +28,12 @@ export interface LazyCardDefinition<C extends BaseCardConfig> {
   description: string;
   /** Starting config in the card picker, without the `type`. */
   stubConfig: (hass: StubHass) => Omit<C, "type">;
+  /**
+   * Checks a config from YAML or the editor. Throwing makes Home Assistant
+   * show its error card with the message. Runs in the entry point, so the
+   * messages are English: translations load later.
+   */
+  validateConfig: (config: C) => void;
   cardSize: number;
   /** The size in a section, in its grid of 12 columns. Without it, a card takes all 12. */
   gridOptions?: { columns?: number; min_columns?: number; rows?: number | "auto"; min_rows?: number };
@@ -70,6 +76,7 @@ export const defineLazyCard = <C extends BaseCardConfig>(definition: LazyCardDef
       if (!config) {
         throw new Error("Invalid configuration");
       }
+      definition.validateConfig(config);
       this.#config = config;
       this.#card?.setConfig(config);
     }
@@ -110,9 +117,22 @@ export const defineLazyCard = <C extends BaseCardConfig>(definition: LazyCardDef
       } catch (err) {
         // Most likely the chunk could not be fetched; the next connect retries.
         console.error(`[${definition.type}] Failed to load the card`, err);
+        this.#showLoadError();
       } finally {
         this.#loading = false;
       }
+    }
+
+    /**
+     * Without its code, the card can't render or translate anything, so this
+     * is plain English text. A successful load replaces it.
+     */
+    #showLoadError(): void {
+      const root = this.shadowRoot ?? this.attachShadow({ mode: "open" });
+      const message = document.createElement("p");
+      message.style.cssText = "margin: 0; padding: 16px; color: var(--error-color, #db4437);";
+      message.textContent = "The card could not be loaded. Check the connection and reload the page.";
+      root.replaceChildren(message);
     }
   }
 

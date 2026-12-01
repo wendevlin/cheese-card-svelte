@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!dist", "!dist-legacy", "!node_modules", "!**/*.md"]
+    "includes": ["**", "!dist", "!node_modules", "!**/*.md"]
   },
   "formatter": {
     "enabled": true,

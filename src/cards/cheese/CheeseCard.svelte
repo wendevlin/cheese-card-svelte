@@ -1,7 +1,7 @@
 <script lang="ts">
   import * as Card from "$lib/components/ui/card";
   import { Skeleton } from "$lib/components/ui/skeleton";
-  import { CardStrings } from "../../lib/card-strings.svelte";
+  import { CardStrings, STRINGS_LOAD_ERROR } from "../../lib/card-strings.svelte";
   import { DEFAULT_CHEESE } from "../../lib/cheeses";
   import type { CheeseCardConfig } from "./config";
 
@@ -24,11 +24,14 @@
 </script>
 
 <Card.Root size="sm">
-  <Card.Content class="flex items-center gap-4">
-    {#if showName}
+  <!-- Wraps the name below the cheese when the card is narrow. -->
+  <Card.Content class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    {#if strings.failed}
+      <p class="text-destructive">{STRINGS_LOAD_ERROR}</p>
+    {:else if showName}
       <span class="text-5xl leading-none" aria-hidden="true">🧀</span>
       {#if name}
-        <Card.Title class="text-lg">{name}</Card.Title>
+        <Card.Title class="min-w-0 text-lg wrap-break-word">{name}</Card.Title>
       {:else}
         <!-- Keeps the layout of the loaded card while the name loads. -->
         <Skeleton class="h-5 w-32" />
