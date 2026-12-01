@@ -29,7 +29,7 @@ entity: sensor.cheese_cellar_temperature
 cheese: raclette
 ```
 
-Both cards have a visual editor and are in English and German.
+Both cards have a visual editor and are in English, German and French.
 
 <!-- ha-marketplace:exclude-start -->
 

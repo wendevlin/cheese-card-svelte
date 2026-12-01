@@ -1,0 +1,35 @@
+{
+  "common": {
+    "card": {
+      "emmentaler": "Emmental",
+      "gruyere": "Gruyère",
+      "appenzeller": "Appenzeller",
+      "raclette": "Raclette",
+      "tete_de_moine": "Tête de Moine"
+    },
+    "editor": {
+      "cheese": "Fromage",
+      "invalid_cheese": "Le fromage doit être l’un des suivants : {options}"
+    }
+  },
+  "cheese": {
+    "card": {},
+    "editor": {
+      "show_name": "Afficher le nom"
+    }
+  },
+  "temperature": {
+    "card": {
+      "too_cold": "Trop froid",
+      "just_right": "Parfait",
+      "too_warm": "Trop chaud",
+      "unavailable": "Indisponible",
+      "storage_range": "À conserver entre {min} et {max}",
+      "no_entity": "Choisissez un capteur de température dans l’éditeur de carte.",
+      "entity_not_found": "Entité introuvable : {entity}"
+    },
+    "editor": {
+      "entity": "Capteur de température"
+    }
+  }
+}
