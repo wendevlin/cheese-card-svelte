@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cheese cards</title>
+    <!-- Live Home Assistant cards against a mocked backend, see
+         https://developers.home-assistant.io/frontend/custom-ui/demo/ -->
+    <script type="module" src="https://demo.home-assistant.io/embed.js"></script>
+    <!-- The cards, after the demo. The Pages workflow puts the build next to this page. -->
+    <script type="module" src="./cheese-card-svelte.js"></script>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: Roboto, system-ui, sans-serif;
+      }
+      body {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 24px 16px;
+      }
+      .sections {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+        gap: 16px;
+        align-items: start;
+      }
+      /* Like a section of a dashboard: the cards take their columns of 12. */
+      .section {
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 8px;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 24px 0;
+      }
+      input {
+        flex: 1;
+        max-width: 320px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Cheese cards</h1>
+    <p>
+      Two Home Assistant cards built with Svelte and shadcn-svelte.
+      <a href="https://github.com/wendevlin/cheese-card-svelte">Source and installation</a>
+    </p>
+
+    <ha-embed-provider>
+      <script type="text/yaml">
+        - entity_id: sensor.fridge_temperature
+          state: "4.5"
+          attributes:
+            friendly_name: Fridge
+            device_class: temperature
+            unit_of_measurement: °C
+        - entity_id: sensor.cheese_cellar_temperature
+          state: "9.5"
+          attributes:
+            friendly_name: Cheese cellar
+            device_class: temperature
+            unit_of_measurement: °C
+        - entity_id: sensor.kitchen_temperature
+          state: "21.3"
+          attributes:
+            friendly_name: Kitchen
+            device_class: temperature
+            unit_of_measurement: °C
+      </script>
+
+      <label>
+        Cheese cellar
+        <input id="cellar" type="range" min="0" max="25" step="0.5" value="9.5">
+      </label>
+
+      <div class="sections" id="preview">
+        <div class="section">
+          <ha-embed-card>
+            <script type="text/yaml">
+              type: custom:cheese-temperature-card
+              entity: sensor.cheese_cellar_temperature
+              cheese: gruyere
+            </script>
+          </ha-embed-card>
+          <ha-embed-card>
+            <script type="text/yaml">
+              type: custom:cheese-temperature-card
+              entity: sensor.fridge_temperature
+              cheese: raclette
+            </script>
+          </ha-embed-card>
+        </div>
+        <div class="section">
+          <ha-embed-card>
+            <script type="text/yaml">
+              type: custom:cheese-temperature-card
+              entity: sensor.kitchen_temperature
+              cheese: tete_de_moine
+            </script>
+          </ha-embed-card>
+          <ha-embed-card>
+            <script type="text/yaml">
+              type: custom:cheese-card
+              cheese: appenzeller
+            </script>
+          </ha-embed-card>
+          <ha-embed-card>
+            <script type="text/yaml">
+              type: custom:cheese-card
+              cheese: emmentaler
+              show_name: false
+            </script>
+          </ha-embed-card>
+        </div>
+      </div>
+    </ha-embed-provider>
+
+    <script type="module">
+      // The slider sets the temperature of the cheese cellar.
+      await customElements.whenDefined("ha-embed-provider");
+      const provider = document.querySelector("ha-embed-provider");
+      await provider.updateComplete;
+      document.getElementById("cellar").addEventListener("input", (event) => {
+        provider.hass.mockEntities["sensor.cheese_cellar_temperature"].update({ state: event.target.value });
+      });
+    </script>
+  </body>
+</html>

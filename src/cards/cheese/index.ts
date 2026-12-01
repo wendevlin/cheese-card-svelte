@@ -9,6 +9,8 @@ export const defineCheeseCard = (): void =>
     description: "Shows a cheese and its name.",
     stubConfig: () => ({ cheese: "emmentaler", show_name: true }),
     cardSize: 1,
+    // Half a section, two cheeses next to each other.
+    gridOptions: { columns: 6, min_columns: 3 },
     card: () => import("./card"),
     editor: () => import("./editor"),
   });

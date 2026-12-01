@@ -1,4 +1,5 @@
-@import "tailwindcss";
+/* Only src/ has classes, not the demo page, the scripts or the README. */
+@import "tailwindcss" source(".");
 
 /*
  * Loaded into the shadow root of every card (see src/lib/mount-card.ts). The theme

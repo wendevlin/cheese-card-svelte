@@ -29,6 +29,8 @@ export interface LazyCardDefinition<C extends BaseCardConfig> {
   /** Starting config in the card picker, without the `type`. */
   stubConfig: (hass: StubHass) => Omit<C, "type">;
   cardSize: number;
+  /** The size in a section, in its grid of 12 columns. Without it, a card takes all 12. */
+  gridOptions?: { columns?: number; min_columns?: number; rows?: number | "auto"; min_rows?: number };
   /** Dynamic import of the module with the implementation. */
   card: () => Promise<{ createCard: (host: HTMLElement, config?: C) => CardController<C> }>;
   /** Dynamic import of the module with the visual editor. */
@@ -74,6 +76,10 @@ export const defineLazyCard = <C extends BaseCardConfig>(definition: LazyCardDef
 
     getCardSize(): number {
       return definition.cardSize;
+    }
+
+    getGridOptions(): LazyCardDefinition<C>["gridOptions"] {
+      return definition.gridOptions;
     }
 
     connectedCallback(): void {
