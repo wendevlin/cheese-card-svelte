@@ -13,6 +13,6 @@ interface Window {
 declare module "translations:loaders" {
   /** Languages with a file in src/translations/. */
   export const languages: string[];
-  /** One dynamic import per "<language>/<part>" chunk. */
+  /** One dynamic import per "<language>/<section>/<part>" chunk. */
   export const loaders: Record<string, () => Promise<{ default: Record<string, string> }>>;
 }

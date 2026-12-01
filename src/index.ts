@@ -1,17 +1,10 @@
-import type { CheeseCardConfig } from "./config";
-import { defineLazyCard } from "./lib/lazy-card";
+import { defineCheeseCard } from "./cards/cheese";
+import { defineTemperatureCard } from "./cards/temperature";
 
-// The entry point only registers the card. Its implementation, editor and
+// The entry point only registers the cards. Their implementations, editors and
 // translations are separate chunks, loaded when a dashboard or editor needs them.
-defineLazyCard<CheeseCardConfig>({
-  type: "cheese-card",
-  name: "Cheese",
-  description: "Shows a cheese and its name.",
-  stubConfig: { cheese: "emmentaler", show_name: true },
-  cardSize: 1,
-  card: () => import("./card"),
-  editor: () => import("./editor"),
-});
+defineCheeseCard();
+defineTemperatureCard();
 
 console.info(
   `%c CHEESE-CARD %c ${__CARD_VERSION__} `,

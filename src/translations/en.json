@@ -1,14 +1,35 @@
 {
-  "card": {
-    "emmentaler": "Emmental",
-    "gruyere": "Gruyère",
-    "appenzeller": "Appenzeller",
-    "raclette": "Raclette",
-    "tete_de_moine": "Tête de Moine"
+  "common": {
+    "card": {
+      "emmentaler": "Emmental",
+      "gruyere": "Gruyère",
+      "appenzeller": "Appenzeller",
+      "raclette": "Raclette",
+      "tete_de_moine": "Tête de Moine"
+    },
+    "editor": {
+      "cheese": "Cheese",
+      "invalid_cheese": "Cheese must be one of: {options}"
+    }
   },
-  "editor": {
-    "cheese": "Cheese",
-    "show_name": "Show name",
-    "invalid_cheese": "Cheese must be one of: {options}"
+  "cheese": {
+    "card": {},
+    "editor": {
+      "show_name": "Show name"
+    }
+  },
+  "temperature": {
+    "card": {
+      "too_cold": "Too cold",
+      "just_right": "Just right",
+      "too_warm": "Too warm",
+      "unavailable": "Unavailable",
+      "storage_range": "Store at {min} to {max}",
+      "no_entity": "Choose a temperature sensor in the card editor.",
+      "entity_not_found": "Entity not found: {entity}"
+    },
+    "editor": {
+      "entity": "Temperature sensor"
+    }
   }
 }

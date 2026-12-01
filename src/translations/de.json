@@ -1,14 +1,35 @@
 {
-  "card": {
-    "emmentaler": "Emmentaler",
-    "gruyere": "Greyerzer",
-    "appenzeller": "Appenzeller",
-    "raclette": "Raclette",
-    "tete_de_moine": "Tête de Moine"
+  "common": {
+    "card": {
+      "emmentaler": "Emmentaler",
+      "gruyere": "Greyerzer",
+      "appenzeller": "Appenzeller",
+      "raclette": "Raclette",
+      "tete_de_moine": "Tête de Moine"
+    },
+    "editor": {
+      "cheese": "Käse",
+      "invalid_cheese": "Käse muss einer der folgenden sein: {options}"
+    }
   },
-  "editor": {
-    "cheese": "Käse",
-    "show_name": "Name anzeigen",
-    "invalid_cheese": "Käse muss einer der folgenden sein: {options}"
+  "cheese": {
+    "card": {},
+    "editor": {
+      "show_name": "Name anzeigen"
+    }
+  },
+  "temperature": {
+    "card": {
+      "too_cold": "Zu kalt",
+      "just_right": "Genau richtig",
+      "too_warm": "Zu warm",
+      "unavailable": "Nicht verfügbar",
+      "storage_range": "Lagern bei {min} bis {max}",
+      "no_entity": "Wähle im Karteneditor einen Temperatursensor aus.",
+      "entity_not_found": "Entität nicht gefunden: {entity}"
+    },
+    "editor": {
+      "entity": "Temperatursensor"
+    }
   }
 }

@@ -11,10 +11,11 @@
  * bun run test:release   # packs release/ first
  * ```
  *
- * In headless Chrome, it registers the card, mounts it in German (Home
- * Assistant's language context is faked), hides the name and opens the
- * editor. Any failed request, page error or console error fails the test, so
- * a chunk with a broken relative path is caught.
+ * In headless Chrome, it registers both cards and mounts them in German. Home
+ * Assistant's contexts (language, entity states, formatters) are faked. It
+ * hides the cheese's name, moves the temperature in and out of the storage
+ * range and opens both editors. Any failed request, page error or console
+ * error fails the test, so a chunk with a broken relative path is caught.
  *
  * Uses Google Chrome, or the Chrome or Chromium at `CHROME_PATH`.
  */
@@ -72,15 +73,38 @@ await copyFile(join(release, ENTRY), join(legacyDir, ENTRY));
 
 const page = `<!doctype html>
 <html lang="de">
+  <head>
+    <meta charset="utf-8" />
+  </head>
   <body>
     <script type="module">
-      // Fakes Home Assistant's i18n context provider (context protocol).
+      // Fakes Home Assistant's context providers (context protocol). provide()
+      // changes a value and tells the subscribers, like Home Assistant does.
+      const values = {
+        hassInternationalization: { language: "de" },
+        states: {},
+        hassFormatters: {
+          formatEntityStateToParts: (stateObj) => [
+            { type: "value", value: stateObj.state.replace(".", ",") },
+            { type: "literal", value: " " },
+            { type: "unit", value: stateObj.attributes.unit_of_measurement },
+          ],
+        },
+      };
+      const subscribers = {};
       document.addEventListener("context-request", (event) => {
-        if (event.context === "hassInternationalization") {
+        if (event.context in values) {
           event.stopPropagation();
-          event.callback({ language: "de" }, () => {});
+          (subscribers[event.context] ??= []).push(event.callback);
+          event.callback(values[event.context], () => {});
         }
       });
+      window.provide = (context, value) => {
+        values[context] = value;
+        for (const callback of subscribers[context] ?? []) {
+          callback(value, () => {});
+        }
+      };
       await import("${BASE}${ENTRY}");
       window.loaded = true;
     </script>
@@ -144,35 +168,68 @@ const testInstall = async (name: string, installed: string, split: boolean): Pro
   await tab.waitForFunction(() => (window as { loaded?: boolean }).loaded);
 
   const registered = await tab.evaluate(() => window.customCards?.map((card) => card.type));
-  check(JSON.stringify(registered) === '["cheese-card"]', `the card is registered (${registered})`);
+  check(
+    JSON.stringify(registered) === '["cheese-card","cheese-temperature-card"]',
+    `both cards are registered (${registered})`,
+  );
   if (split) {
     check(
       JSON.stringify(loaded) === JSON.stringify([ENTRY]),
-      "only the entry point loads before the card is shown",
+      "only the entry point loads before a card is shown",
     );
   }
 
-  // The card, like Lovelace adds it.
+  // Sets the states of the sensors, like Home Assistant on every change.
+  const provideStates = (cellar: string, unit = "°C") =>
+    tab.evaluate(
+      ([cellar, unit]) =>
+        (window as unknown as { provide(context: string, value: unknown): void }).provide("states", {
+          "sensor.kaesekeller": {
+            entity_id: "sensor.kaesekeller",
+            state: cellar,
+            attributes: {
+              friendly_name: "Käsekeller",
+              unit_of_measurement: unit,
+              device_class: "temperature",
+            },
+          },
+          "sensor.power": { entity_id: "sensor.power", state: "100", attributes: { device_class: "power" } },
+        }),
+      [cellar, unit],
+    );
+  await provideStates("9.5");
+
+  // The cards, like Lovelace adds them.
   await tab.evaluate(() => {
-    const card = document.createElement("cheese-card") as HTMLElement & { setConfig(config: object): void };
-    card.setConfig({ type: "custom:cheese-card", cheese: "gruyere" });
-    document.body.append(card);
+    for (const [type, config] of [
+      ["cheese-card", { cheese: "gruyere" }],
+      ["cheese-temperature-card", { entity: "sensor.kaesekeller", cheese: "gruyere" }],
+    ] as const) {
+      const card = document.createElement(type) as HTMLElement & { setConfig(config: object): void };
+      card.setConfig({ type: `custom:${type}`, ...config });
+      document.body.append(card);
+    }
   });
+  const setConfig = (type: string, config: object) =>
+    tab.evaluate(
+      ([type, config]) =>
+        (document.querySelector(type) as HTMLElement & { setConfig(config: object): void }).setConfig({
+          type: `custom:${type}`,
+          ...config,
+        }),
+      [type, config] as const,
+    );
+
+  // --- Cheese card
   const title = tab.locator("cheese-card [data-slot=card-title]");
   await title.waitFor();
   check((await title.textContent()) === "Greyerzer", `the name is German (${await title.textContent()})`);
   const card = tab.locator("cheese-card [data-slot=card]");
   const { boxShadow, borderRadius } = await card.evaluate((element) => getComputedStyle(element));
-  check(boxShadow !== "none", `Tailwind's ring and shadow work in the shadow root (${boxShadow})`);
+  check(boxShadow.includes("1px"), `Tailwind's ring and shadow work in the shadow root (${boxShadow})`);
   check(borderRadius === "12px", `the card has Home Assistant's radius (${borderRadius})`);
 
-  await tab.evaluate(() =>
-    (document.querySelector("cheese-card") as HTMLElement & { setConfig(config: object): void }).setConfig({
-      type: "custom:cheese-card",
-      cheese: "gruyere",
-      show_name: false,
-    }),
-  );
+  await setConfig("cheese-card", { cheese: "gruyere", show_name: false });
   await title.waitFor({ state: "detached" });
   check(true, "show_name: false hides the name");
   check(
@@ -180,49 +237,122 @@ const testInstall = async (name: string, installed: string, split: boolean): Pro
     "without the name, the cheese is labeled with it",
   );
 
-  // The visual editor, like Home Assistant opens it.
-  const editor = await tab.evaluate(async () => {
+  // --- Temperature card
+  const temperature = tab.locator("cheese-temperature-card");
+  const text = async (): Promise<string> =>
+    ((await temperature.locator("[data-slot=card]").textContent()) ?? "").replace(/\s+/g, " ");
+  const expectText = async (expected: string[], message: string): Promise<void> => {
+    await tab
+      .waitForFunction(
+        (expected) => {
+          const card = document
+            .querySelector("cheese-temperature-card")
+            ?.shadowRoot?.querySelector("[data-slot=card]");
+          const text = card?.textContent?.replace(/\s+/g, " ") ?? "";
+          return expected.every((part) => text.includes(part));
+        },
+        expected,
+        { timeout: 5000 },
+      )
+      .catch(() => undefined);
+    const shown = await text();
+    check(
+      expected.every((part) => shown.includes(part)),
+      `${message} (${shown})`,
+    );
+  };
+
+  await expectText(
+    ["Greyerzer", "Käsekeller", "Genau richtig", "9,5", "°C", "Lagern bei 8 °C bis 12 °C"],
+    "the temperature card shows the cheese, the sensor and the verdict in German",
+  );
+  await provideStates("14.2");
+  await expectText(["Zu warm", "14,2"], "a state change updates the card");
+  await provideStates("unavailable");
+  await expectText(["Nicht verfügbar"], "an unavailable sensor is shown as such");
+  await provideStates("50", "°F");
+  await setConfig("cheese-temperature-card", { entity: "sensor.kaesekeller", cheese: "raclette" });
+  await expectText(
+    ["Raclette", "Genau richtig", "Lagern bei 43 °F bis 50 °F"],
+    "Fahrenheit converts the range",
+  );
+  await setConfig("cheese-temperature-card", { entity: "sensor.gone", cheese: "raclette" });
+  await expectText(["Entität nicht gefunden: sensor.gone"], "a missing entity is explained");
+  await setConfig("cheese-temperature-card", {});
+  await expectText(
+    ["Wähle im Karteneditor einen Temperatursensor aus."],
+    "without an entity, the card asks for one",
+  );
+
+  // --- The visual editors and the card picker, like Home Assistant opens them
+  const editors = await tab.evaluate(async () => {
     type Form = {
       schema: { name: string; selector: { select?: { options: { label: string }[] } } }[];
       computeLabel(schema: { name: string }): string;
       assertConfig(config: object): void;
     };
-    const form = (await (
-      customElements.get("cheese-card") as unknown as {
-        getConfigForm(): Promise<Form>;
+    type CardClass = { getConfigForm(): Promise<Form>; getStubConfig(hass: object): object };
+    const open = async (type: string) => {
+      const form = await (customElements.get(type) as unknown as CardClass).getConfigForm();
+      let error = "";
+      try {
+        form.assertConfig({ type: `custom:${type}`, cheese: "cheddar" });
+      } catch (err) {
+        error = (err as Error).message;
       }
-    ).getConfigForm()) as Form;
-    let error = "";
-    try {
-      form.assertConfig({ type: "custom:cheese-card", cheese: "cheddar" });
-    } catch (err) {
-      error = (err as Error).message;
-    }
-    return {
-      labels: form.schema.map((field) => form.computeLabel(field)),
-      options: form.schema[0]?.selector.select?.options.map((option) => option.label),
-      error,
+      return {
+        labels: form.schema.map((field) => form.computeLabel(field)),
+        cheeses: form.schema
+          .find((field) => field.name === "cheese")
+          ?.selector.select?.options.map((o) => o.label),
+        error,
+      };
     };
+    const stub = (customElements.get("cheese-temperature-card") as unknown as CardClass).getStubConfig({
+      states: {
+        "sensor.power": { entity_id: "sensor.power", attributes: { device_class: "power" } },
+        "sensor.kaesekeller": {
+          entity_id: "sensor.kaesekeller",
+          attributes: { device_class: "temperature" },
+        },
+      },
+    });
+    return { cheese: await open("cheese-card"), temperature: await open("cheese-temperature-card"), stub };
   });
   check(
-    JSON.stringify(editor.labels) === '["Käse","Name anzeigen"]',
-    `the editor is German (${editor.labels.join(", ")})`,
+    JSON.stringify(editors.cheese.labels) === '["Käse","Name anzeigen"]',
+    `the cheese editor is German (${editors.cheese.labels.join(", ")})`,
   );
   check(
-    editor.options?.includes("Greyerzer") ?? false,
-    `the cheeses are German (${editor.options?.join(", ")})`,
+    JSON.stringify(editors.temperature.labels) === '["Temperatursensor","Käse"]',
+    `the temperature editor is German (${editors.temperature.labels.join(", ")})`,
   );
-  check(editor.error.startsWith("Käse muss"), `an unknown cheese is an error (${editor.error})`);
+  check(
+    editors.temperature.cheeses?.includes("Greyerzer") ?? false,
+    `the cheeses are German (${editors.temperature.cheeses?.join(", ")})`,
+  );
+  check(
+    editors.cheese.error.startsWith("Käse muss"),
+    `an unknown cheese is an error (${editors.cheese.error})`,
+  );
+  check(
+    JSON.stringify(editors.stub) === '{"entity":"sensor.kaesekeller","cheese":"emmentaler"}',
+    `the card picker suggests a temperature sensor (${JSON.stringify(editors.stub)})`,
+  );
 
   const files = [...new Set(loaded)];
   console.info(`Loaded from the ${name}:\n${files.map((file) => `  ${file}`).join("\n")}`);
   if (split) {
     check(
-      files.some((file) => file.startsWith("chunks/card-")) &&
-        files.some((file) => file.startsWith("chunks/editor-")) &&
-        files.some((file) => file.startsWith("chunks/translations/de-")) &&
+      ["cheese", "temperature"].every(
+        (card) =>
+          files.some((file) => file.startsWith(`chunks/cards/${card}/card-`)) &&
+          files.some((file) => file.startsWith(`chunks/cards/${card}/editor-`)),
+      ) &&
+        files.some((file) => file.startsWith("chunks/translations/de-common-card-")) &&
+        files.some((file) => file.startsWith("chunks/translations/de-temperature-card-")) &&
         !files.some((file) => file.startsWith("chunks/translations/en-")),
-      "the card, the editor and only the German translations load as chunks",
+      "cards, editors and only the German translations load as chunks from their subfolders",
     );
   } else {
     check(JSON.stringify(files) === JSON.stringify([ENTRY]), `only ${ENTRY} loads, it has everything in it`);

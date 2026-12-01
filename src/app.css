@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Loaded into the card's shadow root (see src/card/card.ts). The theme
+ * Loaded into the shadow root of every card (see src/lib/mount-card.ts). The theme
  * variables of shadcn-svelte are mapped to the Home Assistant theme, so the
  * card follows light and dark mode and custom themes like any other card.
  */
@@ -13,6 +13,16 @@
   --foreground: var(--primary-text-color, #141414);
   --muted: var(--ha-color-fill-neutral-quiet-resting, var(--secondary-background-color, #e5e5e5));
   --muted-foreground: var(--secondary-text-color, #727272);
+  --primary: var(--primary-color, #009ac7);
+  --primary-foreground: var(--text-primary-color, #fff);
+  --secondary: var(--secondary-background-color, #e5e5e5);
+  --secondary-foreground: var(--primary-text-color, #141414);
+  --border: var(--divider-color, rgba(0, 0, 0, 0.12));
+  --ring: var(--primary-color, #009ac7);
+  --destructive: var(--error-color, #db4437);
+  --success: var(--success-color, #43a047);
+  --warning: var(--warning-color, #ffa600);
+  --info: var(--info-color, #039be5);
 }
 
 @theme inline {
@@ -22,6 +32,16 @@
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
   --radius-md: calc(var(--radius) - 4px);
   --radius-xl: var(--radius);
 }

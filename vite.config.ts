@@ -1,3 +1,4 @@
+import { dirname, relative, resolve } from "node:path";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
@@ -5,6 +6,7 @@ import pkg from "./package.json" with { type: "json" };
 import { isTranslationsChunk, translationsChunkName, translationsPlugin } from "./translations-plugin.ts";
 
 const ENTRY = "cheese-card-svelte.js";
+const SRC = resolve(import.meta.dirname, "src");
 
 // Modes:
 // - production (`vite build`): dist/, the entry point and its chunks, for the zip
@@ -36,20 +38,25 @@ export default defineConfig(({ mode }) => {
       },
       rolldownOptions: {
         output: {
-          // The card, its editor and every language × part of the translations
-          // are dynamic imports, so they become chunks: chunks/card-<hash>.js,
-          // chunks/translations/de-card-<hash>.js, … Releases ship dist/ as
-          // one zip, see .github/workflows/release.yml.
+          // The cards, their editors and every language × section × part of
+          // the translations are dynamic imports, so they become chunks. They
+          // mirror src/: chunks/cards/temperature/card-<hash>.js,
+          // chunks/translations/de-temperature-card-<hash>.js; shared code sits
+          // in chunks/. Releases ship dist/ as one zip, see
+          // .github/workflows/release.yml.
           // The legacy build inlines them: one bigger file that loads
           // everything up front, but works wherever a single .js file can be
           // installed.
           codeSplitting: !legacy,
           // Vite keeps whitespace in ES libraries; this is a card, not a library.
           minify: !dev,
-          chunkFileNames: (chunk) =>
-            isTranslationsChunk(chunk.facadeModuleId)
-              ? `chunks/translations/${translationsChunkName(chunk.facadeModuleId!)}-[hash].js`
-              : "chunks/[name]-[hash].js",
+          chunkFileNames: ({ facadeModuleId }) => {
+            if (isTranslationsChunk(facadeModuleId)) {
+              return `chunks/translations/${translationsChunkName(facadeModuleId!)}-[hash].js`;
+            }
+            const dir = facadeModuleId?.startsWith(SRC) ? relative(SRC, dirname(facadeModuleId)) : "";
+            return dir ? `chunks/${dir}/[name]-[hash].js` : "chunks/[name]-[hash].js";
+          },
         },
       },
     },
