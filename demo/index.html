@@ -31,15 +31,19 @@
         grid-template-columns: repeat(12, 1fr);
         gap: 8px;
       }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px 32px;
+        margin: 24px 0;
+      }
       label {
         display: flex;
         align-items: center;
         gap: 12px;
-        margin: 24px 0;
       }
       input {
-        flex: 1;
-        max-width: 320px;
+        width: 200px;
       }
     </style>
   </head>
@@ -72,10 +76,20 @@
             unit_of_measurement: °C
       </script>
 
-      <label>
-        Cheese cellar
-        <input id="cellar" type="range" min="0" max="25" step="0.5" value="9.5">
-      </label>
+      <div class="controls">
+        <label>
+          Language
+          <select id="language">
+            <option value="en">English</option>
+            <option value="de">Deutsch</option>
+            <option value="fr">Français</option>
+          </select>
+        </label>
+        <label>
+          Cheese cellar
+          <input id="cellar" type="range" min="0" max="25" step="0.5" value="9.5">
+        </label>
+      </div>
 
       <div class="sections" id="preview">
         <div class="section">
@@ -120,12 +134,41 @@
     </ha-embed-provider>
 
     <script type="module">
-      // The slider sets the temperature of the cheese cellar.
       await customElements.whenDefined("ha-embed-provider");
       const provider = document.querySelector("ha-embed-provider");
       await provider.updateComplete;
+
+      // The slider sets the temperature of the cheese cellar.
       document.getElementById("cellar").addEventListener("input", (event) => {
         provider.hass.mockEntities["sensor.cheese_cellar_temperature"].update({ state: event.target.value });
+      });
+
+      // The language, like a user picks it in their Home Assistant profile.
+      // The demo starts with the language of the browser, or ?lang=de.
+      const select = document.getElementById("language");
+      const setLanguage = async (language) => {
+        const { hass } = provider;
+        // The cards follow the language context, the formatters the locale.
+        hass.updateHass({
+          language,
+          selectedLanguage: language,
+          locale: { ...hass.locale, language },
+        });
+        // Home Assistant's own strings and the formatters for the new locale.
+        await hass.updateTranslations(null, language);
+      };
+      const requested = new URLSearchParams(location.search).get("lang");
+      if ([...select.options].some((option) => option.value === requested)) {
+        await setLanguage(requested);
+      }
+      // "de-CH" shows as Deutsch, a language without strings as English, like the cards.
+      const base = provider.hass.language.split("-")[0];
+      select.value = [...select.options].some((option) => option.value === base) ? base : "en";
+      select.addEventListener("change", async () => {
+        await setLanguage(select.value);
+        const url = new URL(location.href);
+        url.searchParams.set("lang", select.value);
+        history.replaceState(null, "", url);
       });
     </script>
   </body>
