@@ -1,0 +1,14 @@
+{
+  "card": {
+    "emmentaler": "Emmental",
+    "gruyere": "Gruyère",
+    "appenzeller": "Appenzeller",
+    "raclette": "Raclette",
+    "tete_de_moine": "Tête de Moine"
+  },
+  "editor": {
+    "cheese": "Cheese",
+    "show_name": "Show name",
+    "invalid_cheese": "Cheese must be one of: {options}"
+  }
+}

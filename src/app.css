@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/*
+ * Loaded into the card's shadow root (see src/card/card.ts). The theme
+ * variables of shadcn-svelte are mapped to the Home Assistant theme, so the
+ * card follows light and dark mode and custom themes like any other card.
+ */
+:host {
+  display: block;
+  --radius: var(--ha-card-border-radius, 12px);
+  --card: var(--ha-card-background, var(--card-background-color, #fff));
+  --card-foreground: var(--primary-text-color, #141414);
+  --foreground: var(--primary-text-color, #141414);
+  --muted: var(--ha-color-fill-neutral-quiet-resting, var(--secondary-background-color, #e5e5e5));
+  --muted-foreground: var(--secondary-text-color, #727272);
+}
+
+@theme inline {
+  --font-sans: var(--ha-font-family-body, Roboto, sans-serif);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-xl: var(--radius);
+}
