@@ -1,6 +1,6 @@
 {
   "name": "cheese-card-svelte",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Home Assistant cards about cheese, built with Svelte and shadcn-svelte.",
   "author": "Wendelin",
   "type": "module",
